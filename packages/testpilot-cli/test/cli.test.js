@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, existsSync, readFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -28,5 +28,26 @@ test('run rejects a missing dataset before attempting execution', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /existing CSV or JSON artifact/);
     assert.equal(existsSync(join(root, '.testpilot')), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('runs a controlled fixture with Docker and writes a reproducible report', { skip: process.env.TESTPILOT_DOCKER_TESTS !== '1' }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'testpilot-cli-'));
+  try {
+    invoke(root, 'init');
+    writeFileSync(join(root, 'package.json'), '{"name":"fixture"}');
+    writeFileSync(join(root, 'dataset.csv'), 'id\n1\n');
+    const configPath = join(root, 'testpilot.config.json');
+    const config = JSON.parse(readFileSync(configPath, 'utf8'));
+    config.testCommand = ['node', '-e', 'process.exit(0)'];
+    writeFileSync(configPath, JSON.stringify(config));
+    const result = invoke(root, 'run', '--dataset=dataset.csv');
+    assert.equal(result.status, 0, result.stderr);
+    const reportPath = result.stdout.match(/Report: (.+)\n/)?.[1];
+    assert.ok(reportPath);
+    const report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.equal(report.status, 'passed');
+    assert.equal(report.sandbox.network, 'none');
+    assert.equal(report.sandbox.readOnlyProject, true);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
