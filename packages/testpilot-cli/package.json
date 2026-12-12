@@ -1,0 +1,9 @@
+{
+  "name": "@testpilot/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, sandboxed dataset-driven test runner for TestPilot.",
+  "bin": { "testpilot": "bin/testpilot.js" },
+  "scripts": { "test": "node --test test/**/*.test.js" },
+  "engines": { "node": ">=20" }
+}
